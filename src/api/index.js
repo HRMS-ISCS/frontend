@@ -191,6 +191,27 @@ export const payslipGeneratorApi = {
   generateBulk: (body) => request('/payslip-generator/generate-bulk', { method: 'POST', body }),
 };
 
+const registerForm = ({ file, year, month, workingDays, assignments, skipRows, sendEmails }) =>
+  multipart({
+    file,
+    year,
+    month,
+    total_working_days: workingDays,
+    assignments: JSON.stringify(assignments),
+    skip_rows: JSON.stringify(skipRows),
+    send_emails: String(sendEmails),
+  });
+
+export const payrollImportApi = {
+  preview: (form) => request('/payroll-imports/preview', { method: 'POST', formData: registerForm(form) }),
+  create: (form) => request('/payroll-imports', { method: 'POST', formData: registerForm(form) }),
+  list: (query) => request('/payroll-imports', { query }),
+  get: (runId) => request(`/payroll-imports/${runId}`),
+  retry: (runId) => request(`/payroll-imports/${runId}/retry`, { method: 'POST' }),
+  remove: (runId, removePayslips) =>
+    request(`/payroll-imports/${runId}`, { method: 'DELETE', query: { remove_payslips: removePayslips } }),
+};
+
 export const payslipsApi = {
   list: (employeeId, year) => request(`/payslips/${enc(employeeId)}`, { query: { year } }),
   downloadUrl: (employeeId, year, month) =>

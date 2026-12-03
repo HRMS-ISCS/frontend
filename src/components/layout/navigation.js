@@ -2,6 +2,7 @@ import {
   BadgeIndianRupee,
   CalendarDays,
   FileSignature,
+  FileSpreadsheet,
   FileStack,
   FileText,
   FolderOpen,
@@ -46,6 +47,7 @@ const HR_NAV = [
     section: 'Payroll',
     items: [
       { to: '/payroll/salary', label: 'Salary Structures', icon: BadgeIndianRupee },
+      { to: '/payroll/import', label: 'Payroll Sheet Upload', icon: FileSpreadsheet },
       { to: '/payroll/run', label: 'Payslip Generator', icon: Receipt },
       { to: '/payroll/uploads', label: 'Payslip Uploads', icon: UploadCloud },
     ],
