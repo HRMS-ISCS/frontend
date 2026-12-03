@@ -30,6 +30,7 @@ import { DocumentHistoryPage } from '@/features/documents/DocumentHistoryPage';
 import { SalaryStructuresPage } from '@/features/payroll/SalaryStructuresPage';
 import { RunPayrollPage } from '@/features/payroll/RunPayrollPage';
 import { PayslipUploadsPage } from '@/features/payroll/PayslipUploadsPage';
+import { RegisterImportPage } from '@/features/payroll/register-import/RegisterImportPage';
 import { UsersPage } from '@/features/admin/UsersPage';
 import { HolidaysPage } from '@/features/admin/HolidaysPage';
 import { PositionsPage } from '@/features/admin/PositionsPage';
@@ -84,6 +85,7 @@ export default function App() {
           <Route path="/documents/history" element={guard(HR, <DocumentHistoryPage />)} />
           <Route path="/payroll/salary" element={guard(HR, <SalaryStructuresPage />)} />
           <Route path="/payroll/run" element={guard(HR, <RunPayrollPage />)} />
+          <Route path="/payroll/import" element={guard(HR, <RegisterImportPage />)} />
           <Route path="/payroll/uploads" element={guard(HR_AND_ADMIN, <PayslipUploadsPage />)} />
           <Route path="/admin/users" element={guard(HR_AND_ADMIN, <UsersPage />)} />
           <Route path="/admin/positions" element={guard(HR, <PositionsPage />)} />

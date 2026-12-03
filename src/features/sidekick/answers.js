@@ -270,15 +270,86 @@ const letterGuide = guide(
 
 const payrollGuide = guide(
   [
-    '1. Salary Structures: set each employee\'s annual CTC. Revisions are versioned and never change past payslips.',
-    '2. Payslip Generator: pick the month and run one employee or the whole company. Earnings are prorated by paid days; deductions (PF, PT, TDS) are not. Payslips can be emailed to employees as they are generated.',
-    '3. Already have PDFs? Publish them in Payslip Uploads, one at a time or as a ZIP named by employee ID and month.',
+    'Have the office\'s monthly salary register? Use Payroll Sheet Upload: upload the sheet and every payslip is generated from its figures, checked and emailed.',
+    'Otherwise: set each employee\'s CTC in Salary Structures, then run the Payslip Generator for one employee or the whole company.',
+    'Already have PDFs? Publish them in Payslip Uploads, one at a time or as a ZIP named by employee ID and month.',
   ],
   [
-    { label: 'Salary structures', to: '/payroll/salary' },
+    { label: 'Payroll sheet upload', to: '/payroll/import' },
     { label: 'Payslip generator', to: '/payroll/run' },
     { label: 'Payslip uploads', to: '/payroll/uploads' },
   ],
+);
+
+const SHEET_UPLOAD = { label: 'Open payroll sheet upload', to: '/payroll/import' };
+
+const payrollSheetGuide = guide(
+  [
+    'Payroll Sheet Upload turns the office\'s monthly salary register (the .xls) into payslips. You do not type any amounts; they all come from the sheet.',
+    'Step 1 · Fill in the month: choose the Month and Year the sheet is for, and type the Working days the office used for that month (for example 20 for October 2026).',
+    'Step 2 · Upload the sheet: click Upload register and choose the .xls exactly as the office sent it. Do not edit or re-save it. It is checked automatically within a second.',
+    'Step 3 · Review the rows: open the "Needs attention" tab. For each row either pick the right employee, or click Skip. "Skip … not found in HRMS" skips everyone who has no employee record in one click.',
+    'Step 4 · Generate: when nothing needs attention, click Generate and email at the bottom. Check the summary (month, number of payslips, total net pay) and confirm.',
+    'Step 5 · Track it: the page shows each payslip moving from Queued to Emailed, usually within a minute. Each employee then finds the payslip on their own Payslips page.',
+    'Tip: leave "Email each payslip" on to send them; turn it off to only save them in HRMS.',
+  ],
+  [SHEET_UPLOAD],
+);
+
+const sheetStatusGuide = guide(
+  [
+    'Every row of the sheet gets one status:',
+    '• Ready: matched to an HRMS employee and every figure checks out. It will be issued.',
+    '• Pick employee: the name in the sheet did not clearly match one employee. Click Pick employee and choose the right person, or Skip.',
+    '• Fix the sheet: a figure in that row does not add up. Click Review to see exactly which one. Correct the sheet with the office, or Skip the row.',
+    '• Skipped: you chose to leave this row out. Click Include to bring it back.',
+    'Yellow notes such as "No PAN on file" are only warnings: the payslip is still issued, with that field blank. Add the detail in HRMS first if you want it printed.',
+  ],
+  [SHEET_UPLOAD],
+);
+
+const sheetBlockedGuide = guide(
+  [
+    'Each payslip is checked against the office formula before it can be issued, so a payslip never shows wrong money. Common messages:',
+    '• "Check the working days entered": the Working days you typed is not the number the office used. Use the same number as the sheet (often 20 or 21).',
+    '• "Paid days exceed the working days": the person\'s days in the sheet are more than the working days you typed.',
+    '• "Basic / HRA / PF … in the sheet, but … =": that amount does not follow the office formula (Basic 60% of gross, HRA 40% of Basic, Conveyance 15% of Basic, PF 12% of Basic up to 3,000). Ask the office to correct the sheet.',
+    '• "The sheet is for September, but October was selected": pick the month written in the sheet\'s title.',
+    '• "column adds up to …, but the Total row says …": a row was edited or deleted after the totals were made. Get a fresh sheet from the office.',
+    '• "Not an Excel workbook" or "could not be read": upload the original .xls file again.',
+  ],
+  [SHEET_UPLOAD],
+);
+
+const sheetNotInHrmsGuide = guide(
+  [
+    'A row shows "Not found in HRMS" when that person has no employee record yet, so the payslip has nowhere to go.',
+    'Add them in HRMS first (Users & Access, then onboarding), then upload the same sheet again; they will match automatically.',
+    'In a hurry? Click "Skip … not found in HRMS", issue everyone else now, and upload the sheet again later for the skipped people.',
+    'Never pick a different person just to clear the row: they would receive someone else\'s salary. If the names do not match, the system asks you to confirm.',
+  ],
+  [SHEET_UPLOAD, { label: 'Users & access', to: '/admin/users' }],
+);
+
+const sheetBeforeGenerateGuide = guide(
+  [
+    'When you confirm Generate, for every Ready row:',
+    '• the payslip PDF is made from the sheet\'s figures and checked again;',
+    '• it is saved on the employee\'s Payslips page and in Document Dispatch History;',
+    '• it is emailed to the employee\'s email in HRMS (if email is on).',
+    'Emails cannot be recalled once sent, so check the summary before confirming.',
+    'Uploading the same month again replaces those employees\' payslips with the new ones. Uploading the exact same file twice does not send anything twice.',
+  ],
+  [SHEET_UPLOAD],
+);
+
+const payslipFailureGuide = guide(
+  [
+    'Open the import under Recent imports on Payroll Sheet Upload. Each payslip shows its status and, when it failed, the reason.',
+    'Temporary problems (mail server or storage down) are retried automatically. For the rest, fix the cause, for example the employee\'s email in HRMS, then click Retry failed.',
+    'Delete import cancels anything still queued. Tick "withdraw" only to also remove issued payslips from employees\' pages; emails already sent cannot be recalled.',
+  ],
+  [SHEET_UPLOAD],
 );
 
 const userGuide = guide(
@@ -320,6 +391,12 @@ export const TOPICS = [
   { id: 'joke', group: 'status', label: 'Tell me a joke', fun: true, answer: joke },
   { id: 'how-letter', group: 'guide', label: 'Issue a letter', answer: letterGuide },
   { id: 'how-payroll', group: 'guide', label: 'Run payroll', answer: payrollGuide },
+  { id: 'how-payroll-sheet', group: 'guide', label: 'Upload the payroll sheet', answer: payrollSheetGuide },
+  { id: 'how-sheet-status', group: 'guide', label: 'What do the row statuses mean?', answer: sheetStatusGuide },
+  { id: 'how-sheet-blocked', group: 'guide', label: 'Why is a row blocked?', answer: sheetBlockedGuide },
+  { id: 'how-sheet-missing', group: 'guide', label: 'Employee not found in HRMS', answer: sheetNotInHrmsGuide },
+  { id: 'how-sheet-generate', group: 'guide', label: 'What happens when I click Generate?', answer: sheetBeforeGenerateGuide },
+  { id: 'how-payslip-failed', group: 'guide', label: 'A payslip failed to send', answer: payslipFailureGuide },
   { id: 'how-signing', group: 'guide', label: 'Send documents for signature', answer: signingGuide },
   { id: 'how-user', group: 'guide', label: 'Add a user', answer: userGuide },
 ];
