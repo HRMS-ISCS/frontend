@@ -268,6 +268,19 @@ const letterGuide = guide(
   ],
 );
 
+const joinerDocumentsGuide = guide(
+  [
+    'Onboarding will not continue until these are uploaded:',
+    '• Step 2: Aadhaar card, PAN card and profile photo.',
+    '• Step 3: at least one qualification, with its certificate.',
+    '• Step 4: the experience letter or relieving letter from every previous company. Each company has its own upload boxes.',
+    'Freshers answer "No" to previous experience and need no letters.',
+    'To check someone: open the employee and look at Documents. Anything missing says "Not uploaded".',
+    'Someone who already finished onboarding can add files from My documents → Add documents.',
+  ],
+  [{ label: 'Open employees', to: '/employees' }],
+);
+
 const payrollGuide = guide(
   [
     'Have the office\'s monthly salary register? Use Payroll Sheet Upload: upload the sheet and every payslip is generated from its figures, checked and emailed.',
@@ -390,6 +403,7 @@ export const TOPICS = [
   { id: 'email', group: 'status', label: 'Email failures', answer: email },
   { id: 'joke', group: 'status', label: 'Tell me a joke', fun: true, answer: joke },
   { id: 'how-letter', group: 'guide', label: 'Issue a letter', answer: letterGuide },
+  { id: 'how-joiner-documents', group: 'guide', label: 'Which documents must a joiner upload?', answer: joinerDocumentsGuide },
   { id: 'how-payroll', group: 'guide', label: 'Run payroll', answer: payrollGuide },
   { id: 'how-payroll-sheet', group: 'guide', label: 'Upload the payroll sheet', answer: payrollSheetGuide },
   { id: 'how-sheet-status', group: 'guide', label: 'What do the row statuses mean?', answer: sheetStatusGuide },

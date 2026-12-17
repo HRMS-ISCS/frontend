@@ -62,17 +62,19 @@ export function signingVital(status) {
   };
 }
 
-/* The four groups the SAS endpoint returns. Each is a flat map of
+/* The flat groups the SAS endpoint returns. Each is a map of
  * key -> { sas_url, ... }, and an absent file is still present as an entry
  * with no sas_url - so presence of the key proves nothing, only the url does.
- * Kept in step with DocumentsPanel, which renders these same four. */
-const DOC_GROUPS = ['personal_documents', 'education_certificates', 'experience_documents', 'signed_policy_documents'];
+ * Employment letters come separately, as one such map per previous employer.
+ * Kept in step with DocumentsPanel, which renders the same files. */
+const DOC_GROUPS = ['personal_documents', 'education_certificates', 'signed_policy_documents'];
 
 /** How many files this employee can actually open. */
 export function countDocuments(data) {
   if (!data) return null;
-  return DOC_GROUPS.reduce(
-    (n, group) => n + Object.values(data[group] || {}).filter((doc) => doc?.sas_url).length,
+  const employers = data.experience_documents_by_company || [];
+  return [...DOC_GROUPS.map((group) => data[group] || {}), ...employers.map((e) => e.documents)].reduce(
+    (n, files) => n + Object.values(files).filter((doc) => doc?.sas_url).length,
     0,
   );
 }

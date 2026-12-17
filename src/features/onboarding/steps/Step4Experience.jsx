@@ -1,21 +1,13 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Award, Briefcase } from 'lucide-react';
 
 import { employeesApi, onboardingApi } from '@/api';
 import { PATTERNS } from '@/lib/constants';
-import { Alert, FormGrid, FormSection, Input, Select, Textarea } from '@/components/ui';
+import { Alert, FormGrid, FormSection, Input, Textarea } from '@/components/ui';
 import { FileUpload } from '@/components/FileUpload';
+import { EXPERIENCE_DOCS, chosenFiles, hasServiceLetter } from '../documentRules';
 import { RepeatableList, StepCard, YesNo, useRowErrors, validateRows } from '../shared';
 import { generalIssue, rowIssues, serverIssues } from '../StepErrors';
-
-const EXPERIENCE_DOCS = [
-  { key: 'experience_letter', label: 'Experience letter' },
-  { key: 'relieving_letter', label: 'Relieving letter' },
-  { key: 'last_payslip', label: 'Last payslip' },
-  { key: 'offer_letter', label: 'Offer letter' },
-  { key: 'form_16', label: 'Form 16' },
-];
 
 // On-screen labels, for the error pop-up (questions are matched by their text).
 const TRAINING_Q = 'Have you completed any professional training?';
@@ -28,7 +20,9 @@ const JOB_FIELDS = {
   period_to: 'To',
   hr_email: 'HR email',
   uan_number: 'UAN',
+  service_letter: 'Experience letter',
 };
+const SERVICE_LETTER_MISSING = 'Upload the experience letter or the relieving letter from this company.';
 
 const newTraining = () => ({ institute_name: '', duration: '', area_of_training: '' });
 const newJob = () => ({
@@ -43,6 +37,8 @@ const newJob = () => ({
   ctc: '',
   reason_for_leaving: '',
   uan_number: '',
+  files: {}, // chosen now: { experience_letter: File }
+  uploaded: {}, // already on record: { experience_letter: true }
 });
 
 export function Step4Experience({ employeeId, record, onSaved, onBack }) {
@@ -62,6 +58,9 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
   const [jobs, setJobs] = useState(
     existingJobs.map((j, i) => ({
       _key: `j${i}`,
+      id: j.id,
+      files: {},
+      uploaded: Object.fromEntries(EXPERIENCE_DOCS.map((d) => [d.key, Boolean(j[`${d.key}_url`])])),
       company_name: j.company_name || '',
       designation: j.designation || '',
       employer_location: j.employer_location || '',
@@ -75,21 +74,12 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
       uan_number: '',
     })),
   );
-  const [docFiles, setDocFiles] = useState({});
-  const [docCompany, setDocCompany] = useState(existingJobs[0]?.company_name || '');
   const trainingErrors = useRowErrors();
   const jobErrors = useRowErrors();
   const [choiceError, setChoiceError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [issues, setIssues] = useState(null);
-
-  const { data: docs } = useQuery({
-    queryKey: ['employee-documents', employeeId],
-    queryFn: () => employeesApi.documents(employeeId),
-    enabled: Boolean(employeeId),
-    retry: false,
-  });
 
   const submit = async () => {
     if (hasTraining === null || hasExperience === null) {
@@ -121,6 +111,7 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
           ...(j.period_from && j.period_to && j.period_to < j.period_from && { period_to: 'Must be after start date' }),
           ...(j.hr_email && !PATTERNS.email.test(j.hr_email) && { hr_email: 'Invalid email' }),
           ...(j.uan_number && !PATTERNS.uan.test(j.uan_number) && { uan_number: '12 digits' }),
+          ...(!hasServiceLetter(j) && { service_letter: SERVICE_LETTER_MISSING }),
         }))
       : {};
     trainingErrors.setRowErrors(tErrors);
@@ -149,7 +140,7 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
     setSaving(true);
     setError(null);
     try {
-      await employeesApi.update(employeeId, {
+      const saved = await employeesApi.update(employeeId, {
         professional_training: hasTraining
           ? training.map((t) => ({
               institute_name: t.institute_name.trim(),
@@ -159,6 +150,7 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
           : [],
         professional_experience: hasExperience
           ? jobs.map((j) => ({
+              id: j.id,
               company_name: j.company_name.trim(),
               designation: j.designation.trim(),
               employer_location: j.employer_location.trim() || null,
@@ -174,17 +166,25 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
           : [],
       });
 
+      // Keep the saved ids, so a retry updates these rows (and the files already
+      // linked to them) instead of replacing them.
+      const ids = saved.record_ids.professional_experience;
+      if (hasExperience) setJobs(jobs.map((j, i) => ({ ...j, id: ids[i] })));
+
       // These all depend on the rows saved above, but not on each other, so
       // they run together. Record an explicit "none" so freshers can complete
       // this step.
-      const files = Object.fromEntries(Object.entries(docFiles).filter(([, f]) => f));
-      await Promise.all([
+      const results = await Promise.allSettled([
         !hasTraining && onboardingApi.setTraining(employeeId, { has_training: false }),
         !hasExperience && onboardingApi.setExperience(employeeId, { has_experience: false }),
-        hasExperience &&
-          Object.keys(files).length > 0 &&
-          onboardingApi.uploadExperienceDocuments(employeeId, docCompany || jobs[0]?.company_name, files),
+        ...(hasExperience ? jobs : []).map((j, i) => {
+          const files = chosenFiles(j.files);
+          return Object.keys(files).length > 0 && onboardingApi.uploadExperienceDocuments(employeeId, ids[i], files);
+        }),
       ]);
+      // Wait for every upload before reporting a failure: a retry must not overlap them.
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) throw failed.reason;
 
       await onSaved(4);
     } catch (err) {
@@ -206,6 +206,7 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
       error={error}
       issues={issues}
       onIssuesClose={() => setIssues(null)}
+      savingMessage="Saving your details and uploading your documents. This can take up to 10 seconds."
     >
       <FormSection title="Professional training" description="Certifications or training programmes you have completed.">
         <div className="space-y-5">
@@ -231,7 +232,10 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
         </div>
       </FormSection>
 
-      <FormSection title="Work experience" description="Previous employers, most recent first.">
+      <FormSection
+        title="Work experience"
+        description="Previous employers, most recent first. Each one needs its experience letter or relieving letter."
+      >
         <div className="space-y-5">
           <YesNo label={EXPERIENCE_Q} value={hasExperience} onChange={setHasExperience} />
           {hasExperience && (
@@ -244,54 +248,26 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
               emptyIcon={Briefcase}
               itemTitle={(j, i) => j.company_name || `Employer ${i + 1}`}
               renderItem={(j, i, update) => (
-                <FormGrid cols={3}>
-                  <Input label="Company" required value={j.company_name} onChange={(e) => update({ company_name: e.target.value })} error={jobErrors.errorFor(i, 'company_name')} />
-                  <Input label="Designation" required value={j.designation} onChange={(e) => update({ designation: e.target.value })} error={jobErrors.errorFor(i, 'designation')} />
-                  <Input label="Location" value={j.employer_location} onChange={(e) => update({ employer_location: e.target.value })} />
-                  <Input label="From" type="date" required value={j.period_from} onChange={(e) => update({ period_from: e.target.value })} error={jobErrors.errorFor(i, 'period_from')} />
-                  <Input label="To" type="date" value={j.period_to} onChange={(e) => update({ period_to: e.target.value })} error={jobErrors.errorFor(i, 'period_to')} />
-                  <Input label="Annual CTC (₹)" inputMode="numeric" value={j.ctc} onChange={(e) => update({ ctc: e.target.value.replace(/[^\d.]/g, '') })} />
-                  <Input label="Employee ID at company" value={j.employer_id} onChange={(e) => update({ employer_id: e.target.value })} />
-                  <Input label="Manager contact" value={j.rm_contact_no} onChange={(e) => update({ rm_contact_no: e.target.value })} />
-                  <Input label="HR email" type="email" value={j.hr_email} onChange={(e) => update({ hr_email: e.target.value })} error={jobErrors.errorFor(i, 'hr_email')} />
-                  <Textarea label="Reason for leaving" rows={2} fieldClassName="sm:col-span-2 lg:col-span-3" value={j.reason_for_leaving} onChange={(e) => update({ reason_for_leaving: e.target.value })} />
-                </FormGrid>
+                <>
+                  <FormGrid cols={3}>
+                    <Input label="Company" required value={j.company_name} onChange={(e) => update({ company_name: e.target.value })} error={jobErrors.errorFor(i, 'company_name')} />
+                    <Input label="Designation" required value={j.designation} onChange={(e) => update({ designation: e.target.value })} error={jobErrors.errorFor(i, 'designation')} />
+                    <Input label="Location" value={j.employer_location} onChange={(e) => update({ employer_location: e.target.value })} />
+                    <Input label="From" type="date" required value={j.period_from} onChange={(e) => update({ period_from: e.target.value })} error={jobErrors.errorFor(i, 'period_from')} />
+                    <Input label="To" type="date" value={j.period_to} onChange={(e) => update({ period_to: e.target.value })} error={jobErrors.errorFor(i, 'period_to')} />
+                    <Input label="Annual CTC (₹)" inputMode="numeric" value={j.ctc} onChange={(e) => update({ ctc: e.target.value.replace(/[^\d.]/g, '') })} />
+                    <Input label="Employee ID at company" value={j.employer_id} onChange={(e) => update({ employer_id: e.target.value })} />
+                    <Input label="Manager contact" value={j.rm_contact_no} onChange={(e) => update({ rm_contact_no: e.target.value })} />
+                    <Input label="HR email" type="email" value={j.hr_email} onChange={(e) => update({ hr_email: e.target.value })} error={jobErrors.errorFor(i, 'hr_email')} />
+                    <Textarea label="Reason for leaving" rows={2} fieldClassName="sm:col-span-2 lg:col-span-3" value={j.reason_for_leaving} onChange={(e) => update({ reason_for_leaving: e.target.value })} />
+                  </FormGrid>
+                  <EmployerDocuments job={j} update={update} error={jobErrors.errorFor(i, 'service_letter')} />
+                </>
               )}
             />
           )}
         </div>
       </FormSection>
-
-      {hasExperience && jobs.length > 0 && (
-        <FormSection title="Previous employment documents" description="Optional. PDF, JPG or PNG up to 5 MB each.">
-          <div className="space-y-4">
-            {jobs.length > 1 && (
-              <Select
-                label="Link documents to"
-                value={docCompany}
-                onChange={(e) => setDocCompany(e.target.value)}
-                placeholder={null}
-                options={jobs.filter((j) => j.company_name).map((j) => j.company_name)}
-                fieldClassName="max-w-sm"
-              />
-            )}
-            <FormGrid cols={3}>
-              {EXPERIENCE_DOCS.map((d) => (
-                <FileUpload
-                  key={d.key}
-                  label={d.label}
-                  compact
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  maxMB={5}
-                  existing={docs?.experience_documents?.[d.key]?.sas_url}
-                  file={docFiles[d.key]}
-                  onChange={(f) => setDocFiles((prev) => ({ ...prev, [d.key]: f }))}
-                />
-              ))}
-            </FormGrid>
-          </div>
-        </FormSection>
-      )}
 
       {choiceError && (
         <div className="pt-6">
@@ -299,5 +275,33 @@ export function Step4Experience({ employeeId, record, onSaved, onBack }) {
         </div>
       )}
     </StepCard>
+  );
+}
+
+/** Uploads for one employer, kept inside its card so letters cannot be mixed up. */
+function EmployerDocuments({ job, update, error }) {
+  const complete = hasServiceLetter(job);
+  return (
+    <div className="mt-5 border-t border-slate-200 pt-5">
+      <p className="text-sm font-semibold text-slate-700">Documents from {job.company_name.trim() || 'this company'}</p>
+      <p className="mb-4 mt-0.5 text-sm text-slate-500">
+        The experience letter or the relieving letter is required. The others are optional. PDF, JPG or PNG, up to 5 MB each.
+      </p>
+      <FormGrid cols={3}>
+        {EXPERIENCE_DOCS.map((d) => (
+          <FileUpload
+            key={d.key}
+            label={d.label}
+            compact
+            accept=".pdf,.jpg,.jpeg,.png"
+            maxMB={5}
+            existing={job.uploaded[d.key]}
+            file={job.files[d.key]}
+            onChange={(file) => update({ files: { ...job.files, [d.key]: file } })}
+          />
+        ))}
+      </FormGrid>
+      {error && !complete && <p className="error-text mt-3">{error}</p>}
+    </div>
   );
 }

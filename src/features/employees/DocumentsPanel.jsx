@@ -76,7 +76,7 @@ export function DocumentsPanel({ employeeId }) {
 
   const personal = data?.personal_documents || {};
   const certs = data?.education_certificates || {};
-  const exp = data?.experience_documents || {};
+  const employers = data?.experience_documents_by_company || [];
   const contracts = data?.signed_policy_documents || {};
   const contractTiles = [
     ['signed_joining_letter', 'Appointment letter'],
@@ -114,11 +114,25 @@ export function DocumentsPanel({ employeeId }) {
       </Card>
 
       <Card title="Previous employment" icon={Briefcase}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(exp).map(([key, doc]) => (
-            <DocTile key={key} label={doc.document_name || key} url={doc.sas_url} contentType={doc.content_type} />
-          ))}
-        </div>
+        {employers.length === 0 ? (
+          <p className="text-body text-slate-500">No previous employers listed.</p>
+        ) : (
+          <div className="space-y-6">
+            {employers.map((employer) => (
+              <div key={employer.experience_id ?? 'unlinked'}>
+                <p className="mb-3 text-sm font-semibold text-slate-700">
+                  {employer.experience_id ? employer.company_name || 'Unnamed company' : 'Company not recorded'}
+                  {employer.designation && <span className="font-normal text-slate-500"> · {employer.designation}</span>}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {Object.entries(employer.documents).map(([key, doc]) => (
+                    <DocTile key={key} label={doc.document_name} url={doc.sas_url} contentType={doc.content_type} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );
