@@ -7,17 +7,9 @@ import { ACCOUNT_TYPES, GENDERS, MARITAL_STATUSES, PATTERNS, QUALIFICATIONS, REL
 import { useForm, validate } from '@/lib/hooks';
 import { FormGrid, FormSection, Input, Select } from '@/components/ui';
 import { FileUpload } from '@/components/FileUpload';
+import { CERTIFICATES, certificateSlot, chosenFiles } from '../documentRules';
 import { RepeatableList, StepCard, ageFrom, useRowErrors, validateRows } from '../shared';
 import { fieldIssues, rowIssues, serverIssues } from '../StepErrors';
-
-const CERTIFICATES = [
-  { key: 'ssc', file: 'ssc_certificate', label: 'SSC / 10th' },
-  { key: 'inter', file: 'inter_certificate', label: 'Intermediate / 12th' },
-  { key: 'grad', file: 'grad_certificate', label: 'Graduation' },
-  { key: 'postgrad', file: 'postgrad_certificate', label: 'Post graduation' },
-  { key: 'diploma', file: 'diploma_certificate', label: 'Diploma' },
-  { key: 'other', file: 'other_certificate', label: 'Other certification' },
-];
 
 // On-screen label and section of each field, for the error pop-up.
 const FIELDS = {
@@ -65,9 +57,13 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
       age: f.age != null ? String(f.age) : '',
     })),
   );
+  const savedEducation = record?.academic_background || [];
   const [education, setEducation] = useState(
-    (record?.academic_background || []).map((a, i) => ({
+    // At least one qualification is compulsory, so open the first one ready to fill.
+    (savedEducation.length ? savedEducation : [newQualification()]).map((a, i) => ({
       _key: `a${i}`,
+      id: a.id,
+      certifiedSlot: a.certificate_url ? certificateSlot(a.qualification) : null,
       qualification: a.qualification || '',
       specification: a.specification || '',
       institute_name: a.institute_name || '',
@@ -91,6 +87,12 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
     retry: false,
   });
 
+  const listedSlots = new Set(education.filter((q) => q.qualification).map((q) => certificateSlot(q.qualification)));
+  const certifiedSlots = new Set(
+    education.map((q) => q.certifiedSlot).filter((slot, i) => slot && slot === certificateSlot(education[i].qualification)),
+  );
+  const hasCertificate = [...listedSlots].some((slot) => certifiedSlots.has(slot) || certificates[slot]);
+
   const submit = async () => {
     const found = validate(values, {
       bank_name: (v) => (!v?.trim() ? 'Bank name is required' : undefined),
@@ -111,11 +113,22 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
     setErrors(found);
     familyErrors.setRowErrors(fErrors);
     educationErrors.setRowErrors(eErrors);
-    if (Object.keys(found).length || Object.keys(fErrors).length || Object.keys(eErrors).length) {
+    const documentIssues = [];
+    if (listedSlots.size && !hasCertificate) {
+      const box = CERTIFICATES.find((c) => listedSlots.has(c.key));
+      documentIssues.push({
+        section: 'Certificates',
+        target: box.label,
+        label: `${box.label} certificate`,
+        message: 'Upload the certificate for at least one of your qualifications.',
+      });
+    }
+    if (Object.keys(found).length || Object.keys(fErrors).length || Object.keys(eErrors).length || documentIssues.length) {
       setIssues([
         ...fieldIssues(found, FIELDS),
         ...rowIssues(fErrors, { section: 'Family members', item: 'Family member', fields: FAMILY_FIELDS }),
         ...rowIssues(eErrors, { section: 'Education', item: 'Qualification', fields: EDUCATION_FIELDS }),
+        ...documentIssues,
       ]);
       return;
     }
@@ -137,7 +150,7 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
 
       // Bank, marital status and the lists live in separate tables, so they
       // are saved at the same time rather than one after another.
-      await Promise.all([
+      const [, , saved] = await Promise.all([
         record?.bank_account
           ? onboardingApi.updateBank(employeeId, bankBody)
           : onboardingApi.createBank(employeeId, bankBody),
@@ -154,6 +167,7 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
             age: m.age ? Number(m.age) : null,
           })),
           academic_background: education.map((q) => ({
+            id: q.id,
             qualification: q.qualification,
             specification: q.specification.trim() || null,
             institute_name: q.institute_name.trim(),
@@ -165,8 +179,11 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
         }),
       ]);
 
+      // Keep the saved ids, so a retry updates these rows instead of replacing them.
+      setEducation(education.map((q, i) => ({ ...q, id: saved.record_ids.academic_background[i] })));
+
       // Certificates link to the education rows saved above, so they go after.
-      const certFiles = Object.fromEntries(Object.entries(certificates).filter(([, f]) => f));
+      const certFiles = chosenFiles(certificates);
       if (Object.keys(certFiles).length) await onboardingApi.uploadCertificates(employeeId, certFiles);
 
       await onSaved(3);
@@ -189,6 +206,7 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
       error={error}
       issues={issues}
       onIssuesClose={() => setIssues(null)}
+      savingMessage="Saving your details and uploading your certificates. This can take up to 10 seconds."
     >
       <FormSection title="Bank account">
         <FormGrid cols={3}>
@@ -229,12 +247,13 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
         />
       </FormSection>
 
-      <FormSection title="Education" description="Add your qualifications, highest first.">
+      <FormSection title="Education" description="Add your qualifications, highest first. At least one is required.">
         <RepeatableList
           items={education}
           onChange={setEducation}
           newItem={newQualification}
           addLabel="Add qualification"
+          min={1}
           emptyTitle="No qualifications added"
           emptyIcon={GraduationCap}
           itemTitle={(q, i) => q.qualification || `Qualification ${i + 1}`}
@@ -252,16 +271,22 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
         />
       </FormSection>
 
-      <FormSection title="Certificates" description="Optional. PDF, JPG or PNG up to 5 MB each.">
+      <FormSection
+        title="Certificates"
+        description="Upload the certificate for at least one qualification listed above. PDF, JPG or PNG, up to 5 MB each."
+      >
         <FormGrid cols={3}>
           {CERTIFICATES.map((c) => (
             <FileUpload
               key={c.key}
               label={c.label}
               compact
+              required={listedSlots.has(c.key) && !hasCertificate}
               accept=".pdf,.jpg,.jpeg,.png"
               maxMB={5}
-              existing={docs?.education_certificates?.[c.file]?.sas_url}
+              existing={
+                listedSlots.has(c.key) ? certifiedSlots.has(c.key) : docs?.education_certificates?.[c.file]?.sas_url
+              }
               file={certificates[c.key]}
               onChange={(f) => setCertificates((prev) => ({ ...prev, [c.key]: f }))}
             />

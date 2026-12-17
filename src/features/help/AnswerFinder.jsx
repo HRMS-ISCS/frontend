@@ -89,6 +89,13 @@ const ANSWERS = [
     a: 'HR issues the relieving & experience letter from the portal and emails it to you. Write to HR below with your last working day.',
   },
   {
+    q: 'Which documents must I upload?',
+    category: 'Onboarding',
+    keywords: 'required compulsory mandatory missing documents certificate experience relieving letter upload education',
+    a: 'Aadhaar, PAN and a photo in Step 2; the certificate for at least one qualification in Step 3; and, in Step 4, the experience letter or relieving letter from every previous company. Freshers answer "No" to previous experience and need no letters.',
+    link: { to: '/onboarding?step=3', label: 'Add documents' },
+  },
+  {
     q: 'Where are my uploaded documents?',
     category: 'Documents & letters',
     keywords: 'documents uploaded aadhaar pan certificate where find letters',

@@ -2,7 +2,7 @@
  * Every backend endpoint the portal uses, grouped by domain.
  * Paths mirror the FastAPI routers mounted in src/main.py of the backend.
  */
-import { request } from '@/lib/api';
+import { ApiError, request } from '@/lib/api';
 
 const enc = encodeURIComponent;
 
@@ -13,6 +13,15 @@ const multipart = (fields) => {
     fd.append(key, value);
   });
   return fd;
+};
+
+/** Upload endpoints answer 200 even when a file was refused and list it under `errors`. */
+const failOnRefusedFiles = (result) => {
+  if (result?.errors?.length) {
+    const lines = result.errors.map((e) => `${(e.certificate || e.document).replace(/_/g, ' ')}: ${e.error}`);
+    throw new ApiError(`Some files were not uploaded. ${lines.join(' ')}`, 400, result);
+  }
+  return result;
 };
 
 /* ---------------------------------------------------------------- Auth --- */
@@ -106,18 +115,19 @@ export const onboardingApi = {
     request(`/users/Certificates/${enc(employeeId)}`, {
       method: 'PUT',
       formData: multipart(files),
-    }),
+    }).then(failOnRefusedFiles),
 
   setTraining: (employeeId, body) =>
     request(`/users/Professional_Training/${enc(employeeId)}`, { method: 'POST', body }),
   setExperience: (employeeId, body) =>
     request(`/users/Professional_Experience/${enc(employeeId)}`, { method: 'POST', body }),
-  uploadExperienceDocuments: (employeeId, companyName, files) =>
+  /** Files for one saved employer; each employer keeps its own set. */
+  uploadExperienceDocuments: (employeeId, experienceId, files) =>
     request(`/users/ExperienceDocuments/${enc(employeeId)}`, {
       method: 'PUT',
-      query: { company_name: companyName },
+      query: { experience_id: experienceId },
       formData: multipart(files),
-    }),
+    }).then(failOnRefusedFiles),
 
   // Dedicated about-self endpoints store text as typed (the unified profile
   // update title-cases every string, which mangles free-text answers).

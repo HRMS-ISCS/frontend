@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Check, LifeBuoy, Lock, LogOut } from 'lucide-react';
@@ -76,6 +76,7 @@ function Stepper({ active, progress, onSelect }) {
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, displayName, logout } = useAuth();
   const employeeId = user?.employee_id;
@@ -97,9 +98,12 @@ export function OnboardingPage() {
   useEffect(() => {
     if (active === null && progressQuery.data) {
       const p = progressQuery.data;
-      setActive(p.is_completed ? 6 : Math.min(Math.max(p.last_completed_step + 1, 1), 6));
+      const resumeAt = p.is_completed ? 6 : Math.min(Math.max(p.last_completed_step + 1, 1), 6);
+      // ?step=3 opens an earlier step directly, e.g. to add a missing document.
+      const requested = Number(params.get('step'));
+      setActive(requested >= 1 && requested < resumeAt ? requested : resumeAt);
     }
-  }, [active, progressQuery.data]);
+  }, [active, params, progressQuery.data]);
 
   const goTo = (step) => {
     setActive(step);
