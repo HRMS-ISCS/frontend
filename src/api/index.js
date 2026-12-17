@@ -15,10 +15,10 @@ const multipart = (fields) => {
   return fd;
 };
 
-/** Upload endpoints answer 200 even when a file was refused and list it under `errors`. */
+/** The employment upload answers 200 even when a file was refused, and lists it under `errors`. */
 const failOnRefusedFiles = (result) => {
   if (result?.errors?.length) {
-    const lines = result.errors.map((e) => `${(e.certificate || e.document).replace(/_/g, ' ')}: ${e.error}`);
+    const lines = result.errors.map((e) => `${e.document.replace(/_/g, ' ')}: ${e.error}`);
     throw new ApiError(`Some files were not uploaded. ${lines.join(' ')}`, 400, result);
   }
   return result;
@@ -111,11 +111,12 @@ export const onboardingApi = {
     request(`/users/MaritalStatus/${enc(employeeId)}`, { method: 'POST', body }),
   updateMarital: (employeeId, body) =>
     request(`/users/MaritalStatus/${enc(employeeId)}`, { method: 'PUT', body }),
-  uploadCertificates: (employeeId, files) =>
-    request(`/users/Certificates/${enc(employeeId)}`, {
+  /** The certificate of one saved qualification. */
+  uploadCertificate: (employeeId, academicId, certificate) =>
+    request(`/users/Certificates/${enc(employeeId)}/${academicId}`, {
       method: 'PUT',
-      formData: multipart(files),
-    }).then(failOnRefusedFiles),
+      formData: multipart({ certificate }),
+    }),
 
   setTraining: (employeeId, body) =>
     request(`/users/Professional_Training/${enc(employeeId)}`, { method: 'POST', body }),

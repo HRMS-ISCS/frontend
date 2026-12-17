@@ -75,7 +75,7 @@ export function DocumentsPanel({ employeeId }) {
   if (error) return <Card><ErrorState error={error} onRetry={refetch} /></Card>;
 
   const personal = data?.personal_documents || {};
-  const certs = data?.education_certificates || {};
+  const qualifications = data?.certificates_by_qualification || [];
   const employers = data?.experience_documents_by_company || [];
   const contracts = data?.signed_policy_documents || {};
   const contractTiles = [
@@ -106,11 +106,15 @@ export function DocumentsPanel({ employeeId }) {
       )}
 
       <Card title="Education certificates" icon={GraduationCap}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(certs).map(([key, doc]) => (
-            <DocTile key={key} label={doc.certificate_name || key} url={doc.sas_url} contentType={doc.content_type} />
-          ))}
-        </div>
+        {qualifications.length === 0 ? (
+          <p className="text-body text-slate-500">No qualifications listed.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {qualifications.map(({ academic_id: id, qualification, document: doc }) => (
+              <DocTile key={id ?? qualification} label={qualification} url={doc.sas_url} contentType={doc.content_type} />
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card title="Previous employment" icon={Briefcase}>

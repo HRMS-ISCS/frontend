@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Mail, Pencil, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
 
 import { usersApi } from '@/api';
 import { useAuth } from '@/lib/auth';
@@ -11,6 +11,7 @@ import { useForm, validate } from '@/lib/hooks';
 import { Alert, Avatar, Badge, Button, Card, EmptyState, ErrorState, FormGrid, Input, Modal, PageHeader, Select, Skeleton, Switch, Tabs, useToast } from '@/components/ui';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { ChangeEmployeeIdModal, EmployeeIdField } from './EmployeeIdField';
+import { ReviewNewUser } from './ReviewNewUser';
 
 const ROLE_TONE = { superadmin: 'violet', hr: 'brand', admin: 'info', employee: 'neutral' };
 
@@ -35,6 +36,7 @@ function CreateUserModal({ onClose }) {
     password: '',
     confirm_password: '',
   });
+  const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   // { employeeId: null = automatic | 'ISCSI150', ready } from EmployeeIdField.
@@ -45,7 +47,22 @@ function CreateUserModal({ onClose }) {
     ? [ROLES.EMPLOYEE, ROLES.HR, ROLES.ADMIN].map((r) => ({ value: r, label: ROLE_LABELS[r] }))
     : [{ value: ROLES.EMPLOYEE, label: ROLE_LABELS.employee }];
 
-  const submit = async () => {
+  // What will be saved; the review screen shows exactly this.
+  const user = {
+    first_name: values.first_name.trim(),
+    last_name: values.last_name.trim(),
+    username: values.username.trim(),
+    email: values.email.trim().toLowerCase(),
+    mobile_number: values.mobile_number,
+    role: values.role,
+    send_email: values.send_email,
+    // Only for employee logins; omitted means automatic at Step 1.
+    employee_id: isEmployee ? idChoice.employeeId || undefined : undefined,
+  };
+
+  const edit = () => setReviewing(false);
+
+  const review = () => {
     const found = validate(values, {
       first_name: (v) => (!v.trim() ? 'Required' : undefined),
       last_name: (v) => (!v.trim() ? 'Required' : undefined),
@@ -61,26 +78,18 @@ function CreateUserModal({ onClose }) {
       setError({ message: 'Enter an Employee ID that is available, or switch to Automatic.' });
       return;
     }
+    setError(null);
+    setReviewing(true);
+  };
 
+  const create = async () => {
     setSaving(true);
     setError(null);
     try {
       // With send_email the backend stores a random password and emails a
       // set-password link; it still validates the field, so send a throwaway.
       const password = values.send_email ? randomPassword() : values.password;
-      const res = await usersApi.create({
-        first_name: values.first_name.trim(),
-        last_name: values.last_name.trim(),
-        username: values.username.trim(),
-        email: values.email.trim().toLowerCase(),
-        mobile_number: values.mobile_number,
-        role: values.role,
-        send_email: values.send_email,
-        password,
-        confirm_password: password,
-        // Only for employee logins; omitted means automatic at Step 1.
-        employee_id: isEmployee ? idChoice.employeeId || undefined : undefined,
-      });
+      const res = await usersApi.create({ ...user, password, confirm_password: password });
       toast.success(
         values.send_email
           ? res.email_sent
@@ -92,27 +101,45 @@ function CreateUserModal({ onClose }) {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       onClose();
     } catch (err) {
+      // Usually a username, email or mobile already in use: back to the form to fix it.
       setError(err);
+      edit();
     } finally {
       setSaving(false);
     }
   };
 
+  const noun = isEmployee ? 'employee' : 'user';
   return (
     <Modal
       open
-      onClose={saving ? undefined : onClose}
+      onClose={saving ? undefined : reviewing ? edit : onClose}
       size="lg"
-      title={isEmployee ? 'Create employee' : 'Create user'}
-      description="New employees receive a secure link to set their own password."
+      title={reviewing ? 'Check the details' : `Create ${noun}`}
+      description={
+        reviewing
+          ? 'Nothing has been created or emailed yet.'
+          : 'You can check everything once more before the account is created.'
+      }
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button icon={UserPlus} onClick={submit} loading={saving} disabled={isEmployee && !idChoice.ready}>{isEmployee ? 'Create employee' : 'Create user'}</Button>
-        </>
+        reviewing ? (
+          <>
+            <Button variant="secondary" icon={Pencil} onClick={edit} disabled={saving}>Edit details</Button>
+            <Button icon={user.send_email ? Mail : UserPlus} onClick={create} loading={saving}>
+              {user.send_email ? `Create ${noun} and send email` : `Create ${noun}`}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button iconRight={ArrowRight} onClick={review} disabled={isEmployee && !idChoice.ready}>Review details</Button>
+          </>
+        )
       }
     >
-      <div className="space-y-5">
+      {reviewing && <ReviewNewUser user={user} />}
+      {/* Kept mounted while reviewing, so going back keeps everything that was typed. */}
+      <div className={reviewing ? 'hidden' : 'space-y-5'}>
         {error && <Alert tone="danger">{error.message}</Alert>}
         <FormGrid>
           <Input label="First name" required value={values.first_name} onChange={(e) => set('first_name', e.target.value)} error={errors.first_name} />
