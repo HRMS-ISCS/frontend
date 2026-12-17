@@ -272,8 +272,10 @@ const joinerDocumentsGuide = guide(
   [
     'Onboarding will not continue until these are uploaded:',
     '• Step 2: Aadhaar card, PAN card and profile photo.',
-    '• Step 3: at least one qualification, with its certificate.',
-    '• Step 4: the experience letter or relieving letter from every previous company. Each company has its own upload boxes.',
+    '• Step 3: at least one qualification, and the certificate for every one they list.',
+    '• Step 4: the experience letter and the relieving letter from every company of the last 8 years.',
+    '• If their total experience is under 8 years, both letters are needed from every company. Overlapping jobs are counted once.',
+    'One combined letter? They upload the same file in both boxes.',
     'Freshers answer "No" to previous experience and need no letters.',
     'To check someone: open the employee and look at Documents. Anything missing says "Not uploaded".',
     'Someone who already finished onboarding can add files from My documents → Add documents.',
@@ -368,6 +370,7 @@ const payslipFailureGuide = guide(
 const userGuide = guide(
   [
     'Users & Access creates login accounts and sets each person\'s role.',
+    'Fill in the form and click Review details. Check the name, email, username, mobile and role; click Edit details to fix anything. Nothing is created or emailed until you confirm.',
     'Leave "Email a password setup link" on (recommended): they get a one-time link, valid for 24 hours, to set their own password. Turn it off to set a password yourself (at least 8 characters).',
   ],
   [{ label: 'Open users & access', to: '/admin/users' }],

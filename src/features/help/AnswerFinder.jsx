@@ -92,8 +92,15 @@ const ANSWERS = [
     q: 'Which documents must I upload?',
     category: 'Onboarding',
     keywords: 'required compulsory mandatory missing documents certificate experience relieving letter upload education',
-    a: 'Aadhaar, PAN and a photo in Step 2; the certificate for at least one qualification in Step 3; and, in Step 4, the experience letter or relieving letter from every previous company. Freshers answer "No" to previous experience and need no letters.',
+    a: 'Aadhaar, PAN and a photo in Step 2; the certificate for every qualification you list in Step 3; and, in Step 4, both the experience letter and the relieving letter from every company of the last 8 years (from every company if your total experience is under 8 years). Freshers answer "No" to previous experience and need no letters.',
     link: { to: '/onboarding?step=3', label: 'Add documents' },
+  },
+  {
+    q: 'My company gave me one letter for both experience and relieving',
+    category: 'Onboarding',
+    keywords: 'combined single same letter experience relieving both upload one',
+    a: 'Upload the same file in both boxes, Experience letter and Relieving letter. If the company gave you neither, write to HR below.',
+    link: { to: '/onboarding?step=4', label: 'Open Step 4' },
   },
   {
     q: 'Where are my uploaded documents?',

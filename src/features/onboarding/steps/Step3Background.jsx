@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, Users } from 'lucide-react';
 
 import { employeesApi, onboardingApi } from '@/api';
@@ -7,7 +6,7 @@ import { ACCOUNT_TYPES, GENDERS, MARITAL_STATUSES, PATTERNS, QUALIFICATIONS, REL
 import { useForm, validate } from '@/lib/hooks';
 import { FormGrid, FormSection, Input, Select } from '@/components/ui';
 import { FileUpload } from '@/components/FileUpload';
-import { CERTIFICATES, certificateSlot, chosenFiles } from '../documentRules';
+import { hasCertificate, isCertified, settleAll } from '../documentRules';
 import { RepeatableList, StepCard, ageFrom, useRowErrors, validateRows } from '../shared';
 import { fieldIssues, rowIssues, serverIssues } from '../StepErrors';
 
@@ -20,7 +19,12 @@ const FIELDS = {
   marital_status: { label: 'Marital status', section: 'Marital status' },
 };
 const FAMILY_FIELDS = { relationship_status: 'Relationship', name: 'Name', gender: 'Gender', date_of_birth: 'Date of birth' };
-const EDUCATION_FIELDS = { qualification: 'Qualification', institute_name: 'Institute', year_of_passing: 'Year of passing' };
+const EDUCATION_FIELDS = {
+  qualification: 'Qualification',
+  institute_name: 'Institute',
+  year_of_passing: 'Year of passing',
+  certificate: 'Certificate',
+};
 
 const newMember = () => ({ relationship_status: '', name: '', gender: '', date_of_birth: '', age: '' });
 const newQualification = () => ({
@@ -31,6 +35,8 @@ const newQualification = () => ({
   duration_from: '',
   duration_to: '',
   rank_or_grade: '',
+  certificate: null, // the File chosen now
+  certifiedFor: '', // the qualification whose certificate is already on record
 });
 
 export function Step3Background({ employeeId, record, onSaved, onBack }) {
@@ -63,7 +69,8 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
     (savedEducation.length ? savedEducation : [newQualification()]).map((a, i) => ({
       _key: `a${i}`,
       id: a.id,
-      certifiedSlot: a.certificate_url ? certificateSlot(a.qualification) : null,
+      certificate: null,
+      certifiedFor: a.certificate_url ? a.qualification : '',
       qualification: a.qualification || '',
       specification: a.specification || '',
       institute_name: a.institute_name || '',
@@ -73,25 +80,11 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
       rank_or_grade: a.rank_or_grade || '',
     })),
   );
-  const [certificates, setCertificates] = useState({});
   const familyErrors = useRowErrors();
   const educationErrors = useRowErrors();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [issues, setIssues] = useState(null);
-
-  const { data: docs } = useQuery({
-    queryKey: ['employee-documents', employeeId],
-    queryFn: () => employeesApi.documents(employeeId),
-    enabled: Boolean(employeeId),
-    retry: false,
-  });
-
-  const listedSlots = new Set(education.filter((q) => q.qualification).map((q) => certificateSlot(q.qualification)));
-  const certifiedSlots = new Set(
-    education.map((q) => q.certifiedSlot).filter((slot, i) => slot && slot === certificateSlot(education[i].qualification)),
-  );
-  const hasCertificate = [...listedSlots].some((slot) => certifiedSlots.has(slot) || certificates[slot]);
 
   const submit = async () => {
     const found = validate(values, {
@@ -109,26 +102,16 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
       ...(!q.qualification && { qualification: 'Required' }),
       ...(!q.institute_name?.trim() && { institute_name: 'Required' }),
       ...(!/^\d{4}$/.test(q.year_of_passing) && { year_of_passing: 'Enter a 4 digit year' }),
+      ...(!hasCertificate(q) && { certificate: 'Upload the certificate for this qualification.' }),
     }));
     setErrors(found);
     familyErrors.setRowErrors(fErrors);
     educationErrors.setRowErrors(eErrors);
-    const documentIssues = [];
-    if (listedSlots.size && !hasCertificate) {
-      const box = CERTIFICATES.find((c) => listedSlots.has(c.key));
-      documentIssues.push({
-        section: 'Certificates',
-        target: box.label,
-        label: `${box.label} certificate`,
-        message: 'Upload the certificate for at least one of your qualifications.',
-      });
-    }
-    if (Object.keys(found).length || Object.keys(fErrors).length || Object.keys(eErrors).length || documentIssues.length) {
+    if (Object.keys(found).length || Object.keys(fErrors).length || Object.keys(eErrors).length) {
       setIssues([
         ...fieldIssues(found, FIELDS),
         ...rowIssues(fErrors, { section: 'Family members', item: 'Family member', fields: FAMILY_FIELDS }),
         ...rowIssues(eErrors, { section: 'Education', item: 'Qualification', fields: EDUCATION_FIELDS }),
-        ...documentIssues,
       ]);
       return;
     }
@@ -180,11 +163,13 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
       ]);
 
       // Keep the saved ids, so a retry updates these rows instead of replacing them.
-      setEducation(education.map((q, i) => ({ ...q, id: saved.record_ids.academic_background[i] })));
+      const ids = saved.record_ids.academic_background;
+      setEducation(education.map((q, i) => ({ ...q, id: ids[i] })));
 
       // Certificates link to the education rows saved above, so they go after.
-      const certFiles = chosenFiles(certificates);
-      if (Object.keys(certFiles).length) await onboardingApi.uploadCertificates(employeeId, certFiles);
+      await settleAll(
+        education.map((q, i) => q.certificate && onboardingApi.uploadCertificate(employeeId, ids[i], q.certificate)),
+      );
 
       await onSaved(3);
     } catch (err) {
@@ -247,7 +232,10 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
         />
       </FormSection>
 
-      <FormSection title="Education" description="Add your qualifications, highest first. At least one is required.">
+      <FormSection
+        title="Education"
+        description="Add your qualifications, highest first. Each one needs its certificate: PDF, JPG or PNG, up to 5 MB."
+      >
         <RepeatableList
           items={education}
           onChange={setEducation}
@@ -266,32 +254,24 @@ export function Step3Background({ employeeId, record, onSaved, onBack }) {
               <Input label="From" type="date" value={q.duration_from} onChange={(e) => update({ duration_from: e.target.value })} />
               <Input label="To" type="date" value={q.duration_to} onChange={(e) => update({ duration_to: e.target.value })} />
               <Input label="Grade / percentage" value={q.rank_or_grade} onChange={(e) => update({ rank_or_grade: e.target.value })} placeholder="e.g. 8.2 CGPA or 76%" />
+              <div className="sm:col-span-2">
+                <FileUpload
+                  label="Certificate"
+                  required
+                  compact
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  maxMB={5}
+                  existing={isCertified(q.certifiedFor, q.qualification)}
+                  file={q.certificate}
+                  onChange={(file) => update({ certificate: file })}
+                />
+                {!hasCertificate(q) && educationErrors.errorFor(i, 'certificate') && (
+                  <p className="error-text">{educationErrors.errorFor(i, 'certificate')}</p>
+                )}
+              </div>
             </FormGrid>
           )}
         />
-      </FormSection>
-
-      <FormSection
-        title="Certificates"
-        description="Upload the certificate for at least one qualification listed above. PDF, JPG or PNG, up to 5 MB each."
-      >
-        <FormGrid cols={3}>
-          {CERTIFICATES.map((c) => (
-            <FileUpload
-              key={c.key}
-              label={c.label}
-              compact
-              required={listedSlots.has(c.key) && !hasCertificate}
-              accept=".pdf,.jpg,.jpeg,.png"
-              maxMB={5}
-              existing={
-                listedSlots.has(c.key) ? certifiedSlots.has(c.key) : docs?.education_certificates?.[c.file]?.sas_url
-              }
-              file={certificates[c.key]}
-              onChange={(f) => setCertificates((prev) => ({ ...prev, [c.key]: f }))}
-            />
-          ))}
-        </FormGrid>
       </FormSection>
     </StepCard>
   );
