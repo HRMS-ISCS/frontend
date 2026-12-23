@@ -296,6 +296,16 @@ const payrollGuide = guide(
   ],
 );
 
+const pfGuide = guide(
+  [
+    'PF is ₹3,000 a month for everyone, from the October 2026 payslip. Earlier months keep ₹1,800. It is not reduced for part months.',
+    'Existing staff (joined before 1 October 2026): gross is unchanged, and the company pays the extra employer PF.',
+    'Joined on or after 1 October 2026: the ₹3,000 employer PF is part of their CTC, so gross is a little lower for the same CTC.',
+    'Offer and appointment letters use the date of joining you enter, so check it before sending. Payroll Sheet Upload uses the PF in the office sheet.',
+  ],
+  [{ label: 'Open salary structures', to: '/payroll/salary' }],
+);
+
 const SHEET_UPLOAD = { label: 'Open payroll sheet upload', to: '/payroll/import' };
 
 const payrollSheetGuide = guide(
@@ -408,6 +418,7 @@ export const TOPICS = [
   { id: 'how-letter', group: 'guide', label: 'Issue a letter', answer: letterGuide },
   { id: 'how-joiner-documents', group: 'guide', label: 'Which documents must a joiner upload?', answer: joinerDocumentsGuide },
   { id: 'how-payroll', group: 'guide', label: 'Run payroll', answer: payrollGuide },
+  { id: 'how-pf', group: 'guide', label: 'How is PF calculated?', answer: pfGuide },
   { id: 'how-payroll-sheet', group: 'guide', label: 'Upload the payroll sheet', answer: payrollSheetGuide },
   { id: 'how-sheet-status', group: 'guide', label: 'What do the row statuses mean?', answer: sheetStatusGuide },
   { id: 'how-sheet-blocked', group: 'guide', label: 'Why is a row blocked?', answer: sheetBlockedGuide },
