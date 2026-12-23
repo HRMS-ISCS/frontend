@@ -298,7 +298,7 @@ export function EmployeeDetailPage() {
             </div>
           </div>
 
-          <SalaryStructureCard employeeId={employeeId} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
+          <SalaryStructureCard employeeId={employeeId} joinedOn={record.date_of_joining?.slice(0, 10)} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
         </div>
       )}
       {tab === 'personal' && <PersonalSection record={record} revealIds />}
@@ -313,7 +313,7 @@ export function EmployeeDetailPage() {
               <Button icon={Receipt}>Generate payslip</Button>
             </Link>
           </div>
-          <SalaryStructureCard employeeId={employeeId} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
+          <SalaryStructureCard employeeId={employeeId} joinedOn={record.date_of_joining?.slice(0, 10)} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
           <PayslipsPanel employeeId={employeeId} canDelete />
         </div>
       )}

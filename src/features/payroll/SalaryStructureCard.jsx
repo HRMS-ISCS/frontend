@@ -6,11 +6,11 @@ import { salaryApi } from '@/api';
 import { PATTERNS } from '@/lib/constants';
 import { formatDate, formatINR, formatLPA, todayISO } from '@/lib/format';
 import { useForm, validate } from '@/lib/hooks';
-import { payrollSalaryComponents } from '@/lib/salary';
+import { monthlyPf, payrollSalaryComponents } from '@/lib/salary';
 import { Alert, Badge, Button, Card, DefinitionList, EmptyState, ErrorState, FormGrid, Input, Modal, Skeleton, useToast } from '@/components/ui';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 
-function SalaryForm({ employeeId, current, defaults, onClose }) {
+function SalaryForm({ employeeId, current, defaults, joinedOn, onClose }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const revising = Boolean(current);
@@ -24,7 +24,9 @@ function SalaryForm({ employeeId, current, defaults, onClose }) {
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const preview = payrollSalaryComponents(values.annual_ctc);
+  // Same as the backend: without a joining date, the start of this salary decides the PF amount.
+  const preview = payrollSalaryComponents(values.annual_ctc, joinedOn || values.effective_from);
+  const pf = monthlyPf(values.effective_from);
 
   const submit = async () => {
     const found = validate(values, {
@@ -103,11 +105,11 @@ function SalaryForm({ employeeId, current, defaults, onClose }) {
               </div>
               <div>{row('Gross / month', preview.monthlyGross, true)}</div>
               <div>
-                {row('Employee PF', 1800)}
+                {row('Employee PF', pf)}
                 {row('Professional tax', 200)}
-                {row('Net take-home', preview.monthlyGross - 2000, true)}
+                {row('Net take-home', preview.monthlyGross - pf - 200, true)}
               </div>
-              <p className="pt-2 text-[11px] text-slate-500">Gross excludes the ₹1,800/month employer PF included in the CTC.</p>
+              <p className="pt-2 text-[11px] text-slate-500">Gross excludes the {formatINR(monthlyPf(joinedOn || values.effective_from))}/month employer PF included in the CTC.</p>
             </div>
           ) : (
             <p className="text-sm text-slate-500">Enter a CTC to see the breakup.</p>
@@ -118,7 +120,7 @@ function SalaryForm({ employeeId, current, defaults, onClose }) {
   );
 }
 
-export function SalaryStructureCard({ employeeId, defaults }) {
+export function SalaryStructureCard({ employeeId, defaults, joinedOn }) {
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
@@ -184,7 +186,7 @@ export function SalaryStructureCard({ employeeId, defaults }) {
               { label: 'HRA', value: formatINR(s.hra) },
               { label: 'Conveyance', value: formatINR(s.conveyance_allowance) },
               { label: 'CCA', value: formatINR(s.cca) },
-              { label: 'PF deduction', value: formatINR(s.pf) },
+              { label: 'PF deduction', value: formatINR(monthlyPf(todayISO())) },
               { label: 'Professional tax', value: formatINR(s.professional_tax) },
               { label: 'PAN', value: s.pan_number },
               { label: 'UAN', value: s.uan_number },
@@ -220,7 +222,7 @@ export function SalaryStructureCard({ employeeId, defaults }) {
           )}
         </div>
       )}
-      {editing && <SalaryForm employeeId={employeeId} current={s} defaults={defaults} onClose={() => setEditing(false)} />}
+      {editing && <SalaryForm employeeId={employeeId} current={s} defaults={defaults} joinedOn={joinedOn} onClose={() => setEditing(false)} />}
     </Card>
   );
 }

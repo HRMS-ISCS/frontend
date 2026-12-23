@@ -74,7 +74,7 @@ export function SalaryStructuresPage() {
                   </div>
                 </div>
               )}
-              <SalaryStructureCard key={selected} employeeId={selected} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
+              <SalaryStructureCard key={selected} employeeId={selected} joinedOn={record.data?.date_of_joining?.slice(0, 10)} defaults={{ pan: p?.pan_card_no, uan: p?.uan_number, esi: p?.esi_no }} />
             </div>
           )}
         </div>

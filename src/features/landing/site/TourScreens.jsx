@@ -298,12 +298,12 @@ export function PayslipScreen() {
 
 /* -------------------------------------------------------------- Letters */
 const ANNEXURE = [
-  ['Basic salary', '58,920', '7,07,040'],
-  ['House rent allowance', '23,568', '2,82,816'],
-  ['Conveyance', '8,838', '1,06,056'],
-  ['City compensatory', '6,874', '82,488'],
-  ['Gross salary', '98,200', '11,78,400', true],
-  ['Employer PF', '1,800', '21,600'],
+  ['Basic salary', '58,200', '6,98,400'],
+  ['House rent allowance', '23,280', '2,79,360'],
+  ['Conveyance', '8,730', '1,04,760'],
+  ['City compensatory', '6,790', '81,480'],
+  ['Gross salary', '97,000', '11,64,000', true],
+  ['Employer PF', '3,000', '36,000'],
   ['Cost to company', '1,00,000', '12,00,000', true],
 ];
 

@@ -96,8 +96,8 @@ function fromRecord(record) {
   };
 }
 
-function SalaryPreview({ ctc }) {
-  const breakup = letterSalaryBreakup(ctc);
+function SalaryPreview({ ctc, joinedOn }) {
+  const breakup = letterSalaryBreakup(ctc, joinedOn);
   if (!breakup) {
     return <p className="text-sm text-slate-500">Enter an annual CTC to preview the Annexure salary breakup.</p>;
   }
@@ -422,7 +422,7 @@ export function LettersPage() {
           )}
           {cfg.salary ? (
             <Card title="Salary breakup preview" subtitle="Exactly as printed in the letter">
-              <SalaryPreview ctc={v.annual_ctc} />
+              <SalaryPreview ctc={v.annual_ctc} joinedOn={v.date_of_joining} />
             </Card>
           ) : (
             <Card title="About this letter" icon={Info}>

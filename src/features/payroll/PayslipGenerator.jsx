@@ -61,7 +61,7 @@ function Preview({ employeeId, month, year, working, paid, tds }) {
     );
   }
 
-  const amounts = payslipAmounts(structure, working, paid, tds);
+  const amounts = payslipAmounts(structure, working, paid, tds, `${year}-${String(month).padStart(2, '0')}-01`);
   if (!amounts) return <p className="text-sm text-slate-500">Enter valid working and paid days to preview.</p>;
 
   const Rows = ({ title, rows, total, totalLabel }) => (
